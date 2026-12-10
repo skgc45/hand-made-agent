@@ -60,7 +60,7 @@ jobs:
           # @claude → Sonnet / @claude-opus → Opus
           # git push / fetch / rebase は --receive-pack 等で任意コード実行になるので許可しない。push は同梱の git-push.sh
           claude_args: |
-            --model ${{ contains(github.event.comment.body || github.event.review.body || github.event.issue.body, '@claude-opus') && 'claude-opus-5' || 'claude-sonnet-5' }}
+            --model ${{ contains(github.event.comment.body || github.event.review.body || github.event.issue.body, '@claude-opus') && 'claude-opus-5-5' || 'claude-sonnet-5-5' }}
             --max-turns 200
             --append-system-prompt "実装を頼まれたら、pnpm lint && pnpm typecheck && pnpm test を通してアクション同梱の git-push.sh でpushし、gh pr create でPRを出すまでターンを終えない。PRを出せずに止まるときは、理由と残りの手順をトラッキングコメントに書いてから終える。"
             --allowedTools "Edit,Write,NotebookEdit,TodoWrite,Task,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git rm:*),Bash(git mv:*),Bash(git restore:*),Bash(git checkout:*),Bash(git switch:*),Bash(git branch:*),Bash(git merge:*),Bash(git stash:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh run view:*),Bash(gh run list:*),Bash(pnpm:*),Bash(node:*),Bash(npx:*),Bash(cd:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(grep:*),Bash(rg:*),Bash(find:*),Bash(jq:*),Bash(diff:*),Bash(mkdir:*),Bash(cp:*),Bash(mv:*)"
