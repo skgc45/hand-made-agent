@@ -6,3 +6,8 @@ allowBuilds:
   esbuild: true
   # 解析用テレメトリ。走らせる理由がない
   '@scarf/scarf': false
+
+auditConfig:
+  ignoreGhsas:
+    # zod 3 に直った版が無い。CopilotKit が使う @a2ui/web_core が zod 4 に対応したら外す
+    - GHSA-mrhx-c7xc-m3w5
