@@ -7,7 +7,7 @@
   "minimumReleaseAge": "3 days",
   "platformAutomerge": true,
   "automergeSchedule": ["at any time"],
-  "automergeStrategy": "merge",
+  "automergeStrategy": "merge-commit",
   "packageRules": [
     {
       "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
