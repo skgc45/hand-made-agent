@@ -1175,6 +1175,12 @@ export class Agent {
     }
   }
 
+  /** 全部絞られたときは項目ごと省く。空の配列を受け付けない API がある */
+  private toolsParam() {
+    const { tools } = this.config.toolset;
+    return tools.length > 0 ? { tools } : {};
+  }
+
   private async *generateStream(
     signal: AbortSignal | undefined,
     onFirstChunk: () => void,
@@ -1183,7 +1189,7 @@ export class Agent {
       {
         model: this.config.model,
         messages: this.messages,
-        tools: this.config.toolset.tools,
+        ...this.toolsParam(),
         stream: true,
         stream_options: { include_usage: true },
       },
@@ -1254,7 +1260,7 @@ export class Agent {
       {
         model: this.config.model,
         messages: this.messages,
-        tools: this.config.toolset.tools,
+        ...this.toolsParam(),
       },
       { signal },
     );

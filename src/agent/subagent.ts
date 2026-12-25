@@ -56,6 +56,8 @@ export type SubagentDeps = {
   trim: string;
   /** 親と同じフックを通す。組み立ての都合で、中身は後から差される */
   hooks: { beforeToolCall?: BeforeToolCall; afterToolCall?: AfterToolCall };
+  /** 絞られた道具は system でも勧めない。省くと全部使える */
+  allowed?: (name: string) => boolean;
 };
 
 const ANSWER = `報告の仕方:
@@ -346,13 +348,29 @@ export function createSubagentTools(
 }
 
 /** 道具があるだけでは選ばれない。いつ任せるかは system で言う */
-const CHOOSING = `道具の選び方:
-- 当たりが付いていない調べもの（どこにあるか分からない、何ファイルも読む必要がある）は
-  explore に任せる。読んだ中身はこちらの履歴に入らないので、長い作業を続けられる。
-- 手順が読めていて結果だけ受け取れば済むまとまった作業は delegate に任せる。
-- 1〜2ファイル読めば済むときは自分で読む。任せるほうが遅くなる。
+function choosing(allowed: (name: string) => boolean): string | undefined {
+  const explore = allowed("explore");
+  const delegate = allowed("delegate");
+  if (!explore && !delegate) return undefined;
+
+  return [
+    "道具の選び方:",
+    ...(explore
+      ? [
+          `- 当たりが付いていない調べもの（どこにあるか分からない、何ファイルも読む必要がある）は
+  explore に任せる。読んだ中身はこちらの履歴に入らないので、長い作業を続けられる。`,
+        ]
+      : []),
+    ...(delegate
+      ? [
+          "- 手順が読めていて結果だけ受け取れば済むまとまった作業は delegate に任せる。",
+        ]
+      : []),
+    `- 1〜2ファイル読めば済むときは自分で読む。任せるほうが遅くなる。
 - 結果を待たずに別の作業を進められるなら background: true で起動する。
-  結果は終わり次第こちらに届くので、届いてからまとめれば足りる。`;
+  結果は終わり次第こちらに届くので、届いてからまとめれば足りる。`,
+  ].join("\n");
+}
 
 /** プロファイルに task 系の道具を足す。権限ルールはツール名で効くので、子ごとに別のツールにする */
 export function withSubagents(
@@ -361,9 +379,10 @@ export function withSubagents(
 ): { profile: Profile; jobs: JobQueue } {
   const sub = createSubagentTools(profile, deps);
 
+  const guide = choosing(deps.allowed ?? (() => true));
   const next: Profile = {
     ...profile,
-    system: appendToBase(profile.system, CHOOSING),
+    system: guide ? appendToBase(profile.system, guide) : profile.system,
     kinds: { ...profile.kinds, ...sub.kinds },
     toolset: {
       get tools() {

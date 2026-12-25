@@ -12,12 +12,19 @@ import {
   STREAM,
   TRIM,
   TRUST_PRINT,
+  toolFilterFor,
 } from "./config.js";
 import { collectContext } from "./context/index.js";
 import type { AskFn } from "./harness/approval.js";
 import { createHooks, type Hooks } from "./harness/index.js";
 import { connectMcp, type McpToolset, withMcp } from "./mcp/index.js";
-import { createProfile } from "./profile/index.js";
+import {
+  isToolAllowed,
+  type ToolFilter,
+  unknownPatterns,
+  withToolFilter,
+} from "./profile/filter.js";
+import { createProfile, type Profile } from "./profile/index.js";
 import { Sessions } from "./session/index.js";
 import { isTrusted } from "./settings/trust.js";
 import { loadSkills, type Skill, withSkills } from "./skills/index.js";
@@ -42,7 +49,21 @@ export async function loadAssets(trusted: boolean): Promise<Assets> {
   };
 }
 
-export type ProfileOptions = { profile: string; workspace: string };
+export type ProfileOptions = {
+  profile: string;
+  workspace: string;
+  /** 省くと環境変数と設定ファイルの指定 */
+  toolFilter?: ToolFilter;
+};
+
+const hasTool = (profile: Profile, names: string[]) =>
+  profile.toolset.tools.some(
+    (tool) => tool.type === "function" && names.includes(tool.function.name),
+  );
+
+/** skill ツールを外したら、呼び先の無いスキル一覧は system に載せない */
+export const listedSkills = (profile: Profile, skills: Skill[]) =>
+  hasTool(profile, ["skill"]) ? skills : [];
 
 /**
  * 子は親と同じフックを通す。プロファイルとフックが互いに要るので、
@@ -51,19 +72,33 @@ export type ProfileOptions = { profile: string; workspace: string };
 export function buildProfile(assets: Assets, opts: ProfileOptions) {
   const hooks: Hooks = {};
   let client: OpenAI | undefined;
-  const { profile, jobs } = withSubagents(
+  const filter = opts.toolFilter ?? toolFilterFor();
+  // サブエージェントは渡された道具から子のぶんを抜くので、足す前にも絞る
+  const base = withToolFilter(
     withMcp(
       withSkills(createProfile(opts.profile, opts.workspace), assets.skills),
-      assets.mcp,
+      assets.mcp.restrict((name) => isToolAllowed(filter, name)),
     ),
-    {
-      client: () => (client ??= createClient()),
-      model: MODEL,
-      contextLimit: CONTEXT_LIMIT,
-      trim: TRIM,
-      hooks,
-    },
+    filter,
   );
+  const sub = withSubagents(base, {
+    client: () => (client ??= createClient()),
+    model: MODEL,
+    contextLimit: CONTEXT_LIMIT,
+    trim: TRIM,
+    hooks,
+    allowed: (name) => isToolAllowed(filter, name),
+  });
+  // explore / delegate 自体も絞る
+  const profile = withToolFilter(sub.profile, filter);
+  const { jobs } = sub;
+
+  const known = Object.keys({ ...assets.mcp.kinds, ...sub.profile.kinds });
+  for (const pattern of unknownPatterns(filter, known)) {
+    console.error(
+      `\x1b[33mツールの指定 ${pattern} に当たるツールがありません\x1b[0m`,
+    );
+  }
   return { profile, jobs, hooks };
 }
 
@@ -83,7 +118,7 @@ export async function buildSessions(
     workspace: profile.workspace,
     mode: APPROVAL,
     sessionStart: hooksFor(assets.trusted).SessionStart ?? [],
-    skills: assets.skills,
+    skills: listedSkills(profile, assets.skills),
     trusted: assets.trusted && isTrusted(TRUST_PRINT),
   });
   Object.assign(

@@ -21,7 +21,8 @@ const USAGE = `hma — 手書きエージェント
   hma -p "<prompt>"   非対話。1回だけ答えて終わる（-p - で stdin から読む）
                       答えは stdout、進捗は stderr。承認が要ると止まるので APPROVAL=auto と併せて使う
 
-CLI のオプション: --thread <id> / --new / --profile <name> / --workspace <path>
+CLI のオプション: --thread <id> / --new / --profile <name> / --workspace <path> /
+  --tools <a,b> / --exclude-tools <a,b>（使えるツールを絞る。* 可）
 `;
 
 const [sub, ...rest] = process.argv.slice(2);
