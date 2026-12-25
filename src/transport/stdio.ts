@@ -1,4 +1,9 @@
 import * as readline from "node:readline/promises";
+import {
+  type LocalCommand,
+  parseLocalCommand,
+  runLocalCommand,
+} from "../export/index.js";
 import type { AskFn } from "../harness/approval.js";
 import { CliRenderer, cyan, dim, emit, yellow } from "../render/cli.js";
 import type { Sessions } from "../session/index.js";
@@ -87,6 +92,12 @@ export class StdioTransport implements Transport {
       const input = line.trim();
       if (!input) continue;
 
+      const local = parseLocalCommand(input);
+      if (local) {
+        await this.runLocal(sessions, local);
+        continue;
+      }
+
       const renderer = new CliRenderer();
       this.running = new AbortController();
 
@@ -94,6 +105,13 @@ export class StdioTransport implements Transport {
       const onLine = (line: string) => {
         const text = line.trim();
         if (!text || this.asking) return;
+        // 割り込みにするとモデルに届いてしまう
+        if (parseLocalCommand(text)) {
+          console.log(
+            dim("  [/export と /copy は応答が終わってから打ってください]"),
+          );
+          return;
+        }
         if (sessions.steer(this.threadId, text, "steering")) {
           console.log(dim("  [割り込みを受け付けました]"));
         }
@@ -127,6 +145,21 @@ export class StdioTransport implements Transport {
         if (!this.closing.signal.aborted) this.rl.pause();
       }
       console.log();
+    }
+  }
+
+  /** 失敗しても対話は続ける */
+  private async runLocal(
+    sessions: Sessions,
+    command: LocalCommand,
+  ): Promise<void> {
+    try {
+      const entries = await sessions.history(this.threadId);
+      console.log(
+        dim(`  ${await runLocalCommand(command, this.threadId, entries)}`),
+      );
+    } catch (error) {
+      console.error(yellow(`  ${(error as Error).message}`));
     }
   }
 

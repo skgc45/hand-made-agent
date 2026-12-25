@@ -21,6 +21,7 @@ import {
   WORKSPACE,
 } from "./config.js";
 import { collectContext, hasProjectMemory } from "./context/index.js";
+import { exportThread } from "./export/index.js";
 import { mcpRules, modeRules } from "./harness/index.js";
 import { dim, yellow } from "./render/cli.js";
 import { buildProfile, buildSessions, loadAssets } from "./runtime.js";
@@ -35,8 +36,10 @@ import {
   type Transport,
 } from "./transport/index.js";
 
-const { values: opts } = parseArgs({
+const { values: opts, positionals } = parseArgs({
+  allowPositionals: true,
   options: {
+    export: { type: "string" },
     thread: { type: "string" },
     new: { type: "boolean" },
     continue: { type: "boolean", short: "c" },
@@ -48,6 +51,12 @@ const { values: opts } = parseArgs({
     print: { type: "string", short: "p" },
   },
 });
+
+// 位置引数を取るのは --export の出力先だけ
+if (positionals.length > (opts.export === undefined ? 0 : 1)) {
+  console.error(`余分な引数があります: ${positionals.join(" ")}`);
+  process.exit(2);
+}
 
 /** -p の値。`-` なら stdin をまとめて読む */
 async function promptOf(value: string): Promise<string> {
@@ -271,6 +280,22 @@ if (opts.list) {
   }
   await store.close();
   process.exit(0);
+}
+
+if (opts.export !== undefined) {
+  try {
+    const file = await exportThread(
+      opts.export,
+      await store.load(opts.export),
+      positionals[0],
+    );
+    console.log(file);
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exitCode = 1;
+  }
+  await store.close();
+  process.exit();
 }
 
 // -p は入力を待たない。スレッドを共有すると前回の続きになるので、既定は毎回新しい

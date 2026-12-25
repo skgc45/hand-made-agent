@@ -6,6 +6,7 @@ import {
   type AgentEvent,
   type BeforeToolCall,
   type BeforeUserMessage,
+  type Entry,
 } from "../agent/loop.js";
 import type { PromptSection } from "../agent/prompt.js";
 import type { JobQueue } from "../agent/subagent.js";
@@ -204,6 +205,11 @@ export class Sessions {
       queues: this.queues.size,
       stopAsked: this.stopAsked.size,
     };
+  }
+
+  /** 保存されている追記ログ。読むだけ */
+  history(threadId: string): Promise<Entry[]> {
+    return this.config.store.load(assertThreadId(threadId));
   }
 
   list(): Promise<ThreadSummary[]> {

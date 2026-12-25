@@ -73,6 +73,7 @@ hma code               # コーディングエージェント。作業対象は�
 hma code path/to/proj  # 作業対象を指定
 hma serve              # HTTP + SSE で起動（http://localhost:3000）
 hma list               # 保存されているスレッド一覧
+hma export <thread>    # スレッドを1枚の HTML にする（hma export <thread> out.html で出力先を指定）
 hma config             # いま効いている設定・権限・フック・スキルを出所つきで出す
 hma trust              # .hma のフックと allow を確認して信頼する
 hma eval [name...]     # .hma/evals/*.json を workspace の写しで流し、合否とトークンを表で出す（APPROVAL=auto、--repeat N、--out / --compare [--rule u|range]）
@@ -437,6 +438,19 @@ positional のコマンドは、これらが本文に1つも無ければ末尾�
 - それより前のやり取りを、指示があればそれを踏まえて要約し、system プロンプトの「これまでの経緯」に畳み込む
 - `/compact` 自体は履歴に積まれず、モデルへの通常のターンも消費しない
 - 要約前の生ログは消えない。保存は追記のみで、巻き戻すのではなく積み上げる
+
+### 組み込みコマンド `/export [out]` と `/copy`
+
+対話（CLI）だけで使える。保存されている履歴を読むだけで、モデルは呼ばず、履歴にも積まない。
+Web UI と `-p` にはこの2つは無い。応答の途中では使えない。
+
+- `/export [out]` — いまのスレッドを1枚の HTML にする（`hma export <thread> [out]` も同じ）。
+  既定の出力先はカレントディレクトリの `hma-<thread>.html`。compact / trim で畳む前の発言も入り、
+  ツールの引数と結果は折りたたむ。**ファイルの中身や鍵が混ざりうるので、共有する前に確かめること**
+- `/copy` — 本文のある直近のアシスタント発言をクリップボードに入れる。
+  `pbcopy` / `wl-copy` / `xclip` / `xsel` / `clip.exe` のどれかが要る
+
+同じ名前の `.hma/commands` があっても、組み込みが先に使われる。
 
 ---
 
