@@ -15,6 +15,8 @@ export class PrintTransport implements Transport {
   constructor(
     private readonly threadId: string,
     private readonly prompt: string,
+    /** json は AG-UI のイベントを1行1 JSON で stdout に出す */
+    private readonly mode: "text" | "json" = "text",
   ) {}
 
   async start(sessions: Sessions): Promise<void> {
@@ -38,6 +40,11 @@ export class PrintTransport implements Transport {
           `承認が要るツールで止まりました（${event.outcome.interrupts.map((i) => i.message).join(" / ")}）。\nAPPROVAL=auto にするか allow ルールを足してください。\n`,
           true,
         );
+      }
+
+      if (this.mode === "json") {
+        this.write(`${JSON.stringify(event)}\n`, false);
+        continue;
       }
 
       const out = renderer.render(event);
