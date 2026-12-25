@@ -11,6 +11,8 @@ const USAGE = `hma — 手書きエージェント
   hma code [path]     コーディングエージェント。path 省略時は現在のディレクトリ
   hma serve           HTTP + SSE で起動
   hma list            保存されているスレッド一覧
+  hma export <thread> [out]
+                      スレッドを1枚の HTML にする（既定の出力先は hma-<thread>.html）
   hma config          いま効いている設定と権限ルール（どこから来たかつき）
   hma trust           .hma のフックと allow を確認して信頼する
   hma eval [name...]  .hma/evals/*.json を workspace の写しで1件ずつ流し、check の合否・ツール・トークンを表で出す
@@ -48,6 +50,13 @@ switch (sub) {
     break;
   case "list":
     args = ["--list", ...rest];
+    break;
+  case "export":
+    if (!rest[0]) {
+      process.stderr.write("使い方: hma export <thread> [out]\n");
+      process.exit(2);
+    }
+    args = ["--export", ...rest];
     break;
   case "config":
     args = ["--config", ...rest];

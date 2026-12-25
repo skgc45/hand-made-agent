@@ -73,6 +73,7 @@ hma code               # コーディングエージェント。作業対象は�
 hma code path/to/proj  # 作業対象を指定
 hma serve              # HTTP + SSE で起動（http://localhost:3000）
 hma list               # 保存されているスレッド一覧
+hma export <thread>    # スレッドを1枚の HTML にする（hma export <thread> out.html で出力先を指定）
 hma config             # いま効いている設定・権限・フック・スキルを出所つきで出す
 hma trust              # .hma のフックと allow を確認して信頼する
 hma eval [name...]     # .hma/evals/*.json を workspace の写しで流し、合否とトークンを表で出す（APPROVAL=auto、--repeat N、--out / --compare [--rule u|range]）
@@ -87,6 +88,7 @@ CLI のオプション（`hma serve` は argv を読まない。環境変数か�
 | `--new` | 新しいスレッドを立てる（`--thread` より優先） |
 | `-c`, `--continue` | このディレクトリで最後に更新したスレッドを開く（対話でも `-p` でも。`--thread` / `--new` とは併用できない。無ければ新しく始める） |
 | `-p <prompt>` | 非対話。1回だけ答えて終わる（`-p -` で stdin から読む） |
+| `--mode <text\|json>` | `-p` の出力形式（既定 `text`）。`json` は AG-UI のイベントを1行1 JSON で stdout に出す |
 | `--profile <name>` | `sandbox` / `coding` |
 | `--tools <a,b>` | 使えるツールの許可リスト（`*` 可） |
 | `--exclude-tools <a,b>` | 使えるツールから外すもの（`*` 可） |
@@ -95,6 +97,17 @@ CLI のオプション（`hma serve` は argv を読まない。環境変数か�
 **`-p` は入力を待てない。** 承認が要るツールに当たるとその場で止まるので、`APPROVAL=auto` か
 allow ルールと併せて使う。答えは stdout、進捗と警告は stderr に出る。
 終了コードは `0` 完走 / `1` エラー / `2` 承認が要って止まった。
+`--mode json` でも終了コードは同じで、起動時の表示と警告は stderr に出る。
+
+```bash
+hma -p "テストを確認して" --mode json 2>/dev/null | jq -r 'select(.type == "TEXT_MESSAGE_CONTENT").delta'
+```
+
+**`@path` でファイルを添付できる**（対話・`-p`・Web のどれでも）。`@src/cli.ts を要約して` のように書くと、中身が入力と一緒に渡る。
+空白を含むパスは `@"my notes.md"`。パスは workspace から解決し、無いファイルを指す `@...` はただの文章として扱う。
+`read_file` の権限ルールと `PreToolUse` フックが効き、deny や ask に当たるファイルと workspace の外は添付しない
+（`PostToolUse` フックは通らない）。添付は合計 80,000 文字まで。添付しただけでは「読んだ」扱いにならず、書き換える前には `read_file` が要る。
+`-p -` で流し込んだ文の中の `@path` も添付される。スラッシュコマンドの本文と、実行中の割り込みの `@path` は添付しない。
 
 **`hma` はどのディレクトリからでも動く。** 実行ファイルと `.env` はインストール元から、
 作業対象・`.hma/`・`.threads/` は**実行したディレクトリ**から解決する。
@@ -456,6 +469,19 @@ positional のコマンドは、これらが本文に1つも無ければ末尾�
 - それより前のやり取りを、指示があればそれを踏まえて要約し、system プロンプトの「これまでの経緯」に畳み込む
 - `/compact` 自体は履歴に積まれず、モデルへの通常のターンも消費しない
 - 要約前の生ログは消えない。保存は追記のみで、巻き戻すのではなく積み上げる
+
+### 組み込みコマンド `/export [out]` と `/copy`
+
+対話（CLI）だけで使える。保存されている履歴を読むだけで、モデルは呼ばず、履歴にも積まない。
+Web UI と `-p` にはこの2つは無い。応答の途中では使えない。
+
+- `/export [out]` — いまのスレッドを1枚の HTML にする（`hma export <thread> [out]` も同じ）。
+  既定の出力先はカレントディレクトリの `hma-<thread>.html`。compact / trim で畳む前の発言も入り、
+  ツールの引数と結果は折りたたむ。**ファイルの中身や鍵が混ざりうるので、共有する前に確かめること**
+- `/copy` — 本文のある直近のアシスタント発言をクリップボードに入れる。
+  `pbcopy` / `wl-copy` / `xclip` / `xsel` / `clip.exe` のどれかが要る
+
+同じ名前の `.hma/commands` があっても、組み込みが先に使われる。
 
 ---
 

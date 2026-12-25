@@ -6,7 +6,7 @@
 ## 次にやる順
 
 pi（https://github.com/earendil-works/pi）の coding-agent から拾った候補を Issue にした（#54〜#62、見送りは #63〜#68）。
-#54・#55・#59・#61・#62 は済み。残りの #56（/compact）・#57（--mode json と @path）・#58（--tools）・#60（/export）を機能追加として入れる。
+#54・#55・#59・#60・#61・#62 は済み。残りの #56（/compact）・#57（--mode json と @path）・#58（--tools）を機能追加として入れる。
 
 ### ステップ29: 禁じられた道具の代わりに、探す手段を渡す
 

@@ -22,6 +22,7 @@ import {
   WORKSPACE,
 } from "./config.js";
 import { collectContext, hasProjectMemory } from "./context/index.js";
+import { exportThread } from "./export/index.js";
 import { mcpRules, modeRules } from "./harness/index.js";
 import { dim, yellow } from "./render/cli.js";
 import {
@@ -41,8 +42,10 @@ import {
   type Transport,
 } from "./transport/index.js";
 
-const { values: opts } = parseArgs({
+const { values: opts, positionals } = parseArgs({
+  allowPositionals: true,
   options: {
+    export: { type: "string" },
     thread: { type: "string" },
     new: { type: "boolean" },
     continue: { type: "boolean", short: "c" },
@@ -54,8 +57,15 @@ const { values: opts } = parseArgs({
     config: { type: "boolean" },
     trust: { type: "boolean" },
     print: { type: "string", short: "p" },
+    mode: { type: "string" },
   },
 });
+
+// 位置引数を取るのは --export の出力先だけ
+if (positionals.length > (opts.export === undefined ? 0 : 1)) {
+  console.error(`余分な引数があります: ${positionals.join(" ")}`);
+  process.exit(2);
+}
 
 const toolFlags = {
   tools: opts.tools,
@@ -277,6 +287,16 @@ if (conflict) {
   process.exit(2);
 }
 
+const mode = opts.mode ?? "text";
+if (mode !== "text" && mode !== "json") {
+  console.error(`--mode に不明な値: ${mode}（text / json）`);
+  process.exit(2);
+}
+if (mode === "json" && opts.print === undefined) {
+  console.error("--mode json は -p と一緒に使います");
+  process.exit(2);
+}
+
 const store = createStore(STORE, STORE_PATH);
 
 if (opts.list) {
@@ -287,6 +307,22 @@ if (opts.list) {
   }
   await store.close();
   process.exit(0);
+}
+
+if (opts.export !== undefined) {
+  try {
+    const file = await exportThread(
+      opts.export,
+      await store.load(opts.export),
+      positionals[0],
+    );
+    console.log(file);
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exitCode = 1;
+  }
+  await store.close();
+  process.exit();
 }
 
 // -p は入力を待たない。スレッドを共有すると前回の続きになるので、既定は毎回新しい
@@ -330,7 +366,7 @@ if (printing && NEEDS_TRUST) {
 
 const assets = await loadAssets(trusted);
 const transport: Transport = printing
-  ? new PrintTransport(threadId, prompt)
+  ? new PrintTransport(threadId, prompt, mode)
   : new StdioTransport(threadId);
 const { sessions, profile } = await buildSessions(assets, {
   profile: opts.profile ?? PROFILE,
