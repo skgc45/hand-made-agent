@@ -18,13 +18,19 @@ import {
   TELEMETRY_URL,
   TRUST_PRINT,
   TRUST_SUBJECT,
+  toolFilterFor,
   WORKSPACE,
 } from "./config.js";
 import { collectContext, hasProjectMemory } from "./context/index.js";
 import { exportThread } from "./export/index.js";
 import { mcpRules, modeRules } from "./harness/index.js";
 import { dim, yellow } from "./render/cli.js";
-import { buildProfile, buildSessions, loadAssets } from "./runtime.js";
+import {
+  buildProfile,
+  buildSessions,
+  listedSkills,
+  loadAssets,
+} from "./runtime.js";
 import { describeTrust, recordTrust } from "./settings/trust.js";
 import { stopOnSignal } from "./shutdown.js";
 import { createStore } from "./store/index.js";
@@ -46,6 +52,8 @@ const { values: opts, positionals } = parseArgs({
     list: { type: "boolean" },
     profile: { type: "string" },
     workspace: { type: "string" },
+    tools: { type: "string" },
+    "exclude-tools": { type: "string" },
     config: { type: "boolean" },
     trust: { type: "boolean" },
     print: { type: "string", short: "p" },
@@ -58,6 +66,12 @@ if (positionals.length > (opts.export === undefined ? 0 : 1)) {
   console.error(`余分な引数があります: ${positionals.join(" ")}`);
   process.exit(2);
 }
+
+const toolFlags = {
+  tools: opts.tools,
+  excludeTools: opts["exclude-tools"],
+};
+const toolFilter = toolFilterFor(toolFlags);
 
 /** -p の値。`-` なら stdin をまとめて読む */
 async function promptOf(value: string): Promise<string> {
@@ -139,6 +153,7 @@ if (opts.config) {
   const rows = describeConfig({
     workspace: opts.workspace,
     profile: opts.profile,
+    ...toolFlags,
   });
   const nameWidth = Math.max(...rows.map((r) => cells(r.name)));
   const valueWidth = Math.max(...rows.map((r) => cells(r.value)));
@@ -155,6 +170,7 @@ if (opts.config) {
   const { profile: current } = buildProfile(assets, {
     profile: opts.profile ?? PROFILE,
     workspace: opts.workspace ?? WORKSPACE,
+    toolFilter,
   });
   const rules = [
     ...ORDER.flatMap((action) =>
@@ -252,7 +268,7 @@ if (opts.config) {
     workspace: opts.workspace ?? WORKSPACE,
     mode: APPROVAL,
     sessionStart: hooksFor(!NEEDS_TRUST).SessionStart ?? [],
-    skills,
+    skills: listedSkills(current, skills),
   });
   console.log("\nsystem プロンプトに載る文脈:");
   if (context.length === 0) console.log("  （なし）");
@@ -355,6 +371,7 @@ const transport: Transport = printing
 const { sessions, profile } = await buildSessions(assets, {
   profile: opts.profile ?? PROFILE,
   workspace: opts.workspace ?? WORKSPACE,
+  toolFilter,
   ask: transport.approve,
   store,
   telemetry: createTelemetry(TELEMETRY, TELEMETRY_URL),

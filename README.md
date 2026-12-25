@@ -90,6 +90,8 @@ CLI のオプション（`hma serve` は argv を読まない。環境変数か�
 | `-p <prompt>` | 非対話。1回だけ答えて終わる（`-p -` で stdin から読む） |
 | `--mode <text\|json>` | `-p` の出力形式（既定 `text`）。`json` は AG-UI のイベントを1行1 JSON で stdout に出す |
 | `--profile <name>` | `sandbox` / `coding` |
+| `--tools <a,b>` | 使えるツールの許可リスト（`*` 可） |
+| `--exclude-tools <a,b>` | 使えるツールから外すもの（`*` 可） |
 | `--workspace <path>` | 触ってよいディレクトリ |
 
 **`-p` は入力を待てない。** 承認が要るツールに当たるとその場で止まるので、`APPROVAL=auto` か
@@ -309,6 +311,8 @@ MCP サーバ・スキル・スラッシュコマンド・system に載る文脈
 | `PROFILE` | `sandbox` | `sandbox` / `coding` |
 | `WORKSPACE` | `sandbox` | 触ってよいディレクトリ |
 | `APPROVAL` | `ask` | `ask` / `acceptEdits` / `plan` / `auto` |
+| `TOOLS` | （全部） | 使えるツールの許可リスト。カンマ区切り、`*` 可 |
+| `EXCLUDE_TOOLS` | （なし） | 使えるツールから外すもの。同上 |
 | `TRIM` | `none` | `none` / `naive` / `safe` / `compact` / `graph` |
 | `CONTEXT_LIMIT` | `0`（無効） | トリム発動のトークン閾値 |
 | `STREAM` | 有効 | `0` で応答が出揃ってから1回で流す |
@@ -318,6 +322,21 @@ MCP サーバ・スキル・スラッシュコマンド・system に載る文脈
 | `PORT` | `3000` | |
 | `TELEMETRY` | `none` | `clickhouse` で計測を流す |
 | `TELEMETRY_URL` | `http://hma:hma@localhost:8123/?database=hma` | |
+
+### 使えるツールを絞る
+
+```bash
+hma --tools read_file,grep
+hma --exclude-tools 'bash,mcp__notes__*'
+```
+
+設定ファイルでは `"tools": ["read_file", "grep"]` / `"excludeTools": ["bash"]`。
+絞ったツールはモデルに見せず、呼ばれても実行しない。サブエージェントの中の道具にも同じ絞り込みが効く。
+
+- 両方指定すると、許可リストに当たり、除外リストに当たらないものが残る
+- 設定ファイルの層どうしは重ねる（許可は共通部分、除外は足し合わせ）。下の層の制限は上の層で広げられない
+- 環境変数は設定ファイルの同じリストを、フラグは環境変数と設定ファイルの同じリストを置き換える
+- `tool_search` は許可リストに書かなくても残る（外すなら除外リストに書く）
 
 `APPROVAL` / `TRIM` の未知の値と、`CONTEXT_LIMIT` / `PORT` の0以上の整数でない値は、起動した時点で止まる（終了コード 2）。
 

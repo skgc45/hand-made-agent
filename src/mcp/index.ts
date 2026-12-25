@@ -16,6 +16,8 @@ export type McpToolset = Toolset & {
   /** どのサーバの何が生えたか。hma config で出す */
   listing: { server: string; tool: string; readOnly: boolean }[];
   close(): void;
+  /** 使えるツールだけの一式を作り直す。tool_search の結果にも出さないため */
+  restrict(allowed: (name: string) => boolean): McpToolset;
 };
 
 export type McpSource = {
@@ -136,6 +138,11 @@ export function createMcpToolset(
     kinds,
     listing,
     close,
+    restrict: (allowed) =>
+      createMcpToolset(
+        sources.filter((s) => allowed(prefix(s.server, s.tool.name))),
+        close,
+      ),
     async execute(name, input) {
       if (name === TOOL_SEARCH && search) return runSearch(input);
       const route = routes.get(name);

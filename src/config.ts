@@ -3,6 +3,7 @@ import { parseTrimMode, type TrimMode } from "./agent/loop.js";
 import { HOOK_EVENTS, type HookSet } from "./hooks/index.js";
 import type { McpServerConfig } from "./mcp/index.js";
 import { MODES, type PermissionSet } from "./permission/index.js";
+import type { ToolFilter } from "./profile/filter.js";
 import {
   type HookSource,
   loadSettings,
@@ -11,7 +12,16 @@ import {
 } from "./settings/index.js";
 import { fingerprint, isTrusted, trustSubject } from "./settings/trust.js";
 
-const { settings, files, sources, rules, hooks, mcp } = loadSettings();
+const {
+  settings,
+  files,
+  sources,
+  rules,
+  hooks,
+  mcp,
+  toolAllows,
+  excludeTools,
+} = loadSettings();
 
 /** 実際に読めた設定ファイル。起動時のバナーに出す */
 export const SETTINGS_FILES = files;
@@ -77,6 +87,32 @@ export const STORE_PATH =
   process.env.STORE_PATH ??
   settings.storePath ??
   (STORE === "sqlite" ? ".threads/agent.db" : ".threads");
+/** `a,b` を名前の並びにする。空の指定は「絞らない」か「全部外す」か分からないので止める */
+function names(name: string, raw: string): string[] {
+  const list = raw
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+  if (list.length === 0) invalid(`${name} が空です`);
+  return list;
+}
+
+/** フラグ > 環境変数 > 設定ファイル。上が指定したリストは、下の同じリストを置き換える */
+export function toolFilterFor(
+  flags: { tools?: string; excludeTools?: string } = {},
+): ToolFilter {
+  const pick = (flag: string, env: string, raw?: string) => {
+    if (raw !== undefined) return names(flag, raw);
+    const value = process.env[env];
+    return value === undefined ? undefined : names(env, value);
+  };
+  const allow = pick("--tools", "TOOLS", flags.tools);
+  const exclude = pick("--exclude-tools", "EXCLUDE_TOOLS", flags.excludeTools);
+  return {
+    allow: allow ? [allow] : toolAllows,
+    exclude: exclude ?? excludeTools,
+  };
+}
 /**
  * .hma の中身のうち「緩める方向」のものだけ、初回に本人の確認を取る。
  * clone しただけのリポジトリのフックが、黙って自分の権限で走らないようにする
@@ -130,7 +166,12 @@ export type ConfigRow = { name: string; value: string; source: string };
 
 /** 実効値がどこから来たかを、優先順位（フラグ > 環境変数 > ファイル > 既定）のまま説明する */
 export function describeConfig(
-  overrides: { workspace?: string; profile?: string } = {},
+  overrides: {
+    workspace?: string;
+    profile?: string;
+    tools?: string;
+    excludeTools?: string;
+  } = {},
 ): ConfigRow[] {
   const from = (env: string, key: keyof Settings): string =>
     process.env[env] !== undefined
@@ -148,6 +189,8 @@ export function describeConfig(
     source: override !== undefined ? "フラグ" : from(name, key),
   });
 
+  const filter = toolFilterFor(overrides);
+
   return [
     row("LLM_MODEL", "model", MODEL),
     row("LLM_BASE_URL", "baseUrl", BASE_URL),
@@ -164,6 +207,20 @@ export function describeConfig(
       overrides.workspace,
     ),
     row("APPROVAL", "approval", APPROVAL),
+    row(
+      "TOOLS",
+      "tools",
+      filter.allow.length === 0
+        ? "（全部）"
+        : filter.allow.map((l) => l.join(",") || "（なし）").join(" かつ "),
+      overrides.tools,
+    ),
+    row(
+      "EXCLUDE_TOOLS",
+      "excludeTools",
+      filter.exclude.join(",") || "（なし）",
+      overrides.excludeTools,
+    ),
     row("TRIM", "trim", TRIM),
     row("CONTEXT_LIMIT", "contextLimit", CONTEXT_LIMIT),
     row("STREAM", "stream", STREAM),

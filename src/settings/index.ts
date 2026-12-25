@@ -26,6 +26,10 @@ export type Settings = {
   storePath?: string;
   telemetry?: string;
   telemetryUrl?: string;
+  /** 使えるツールの許可リスト。`*` 可 */
+  tools?: string[];
+  /** 使えるツールから外すもの。`*` 可 */
+  excludeTools?: string[];
   permissions?: PermissionSet;
   hooks?: HookSet;
   /** 起動する MCP サーバ。任意のコマンドなので、フックと同じく信頼の対象 */
@@ -36,6 +40,7 @@ type FieldKind =
   | "string"
   | "number"
   | "boolean"
+  | "names"
   | "permissions"
   | "hooks"
   | "mcpServers";
@@ -54,6 +59,8 @@ const FIELDS: Record<keyof Settings, FieldKind> = {
   storePath: "string",
   telemetry: "string",
   telemetryUrl: "string",
+  tools: "names",
+  excludeTools: "names",
   permissions: "permissions",
   hooks: "hooks",
   mcpServers: "mcpServers",
@@ -217,6 +224,14 @@ function readSettings(file: string): Settings | undefined {
       settings.mcpServers = readMcpServers(file, value);
       continue;
     }
+    if (kind === "names") {
+      if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) {
+        warn(file, `${key} は文字列の配列である必要があります`);
+        continue;
+      }
+      Object.assign(settings, { [key]: value });
+      continue;
+    }
     if (typeof value !== kind) {
       warn(file, `${key} は ${kind} である必要があります`);
       continue;
@@ -271,6 +286,9 @@ export type Loaded = {
   hooks: HookSource[];
   /** MCP サーバも、どのファイルが起動させるのかを追えるようにする */
   mcp: McpSource[];
+  /** 層ごとの許可リスト。上の層で下の制限を広げられないよう、重ねて絞る */
+  toolAllows: string[][];
+  excludeTools: string[];
 };
 
 export type HookSource = {
@@ -372,7 +390,11 @@ export function loadSettings(): Loaded {
     layers.push(settings);
 
     for (const key of Object.keys(settings) as (keyof Settings)[]) {
-      if (key !== "permissions") sources[key] = name;
+      if (key === "permissions") continue;
+      // ツールの絞り込みは全部の層が効くので、出所も全部並べる
+      const stacked = key === "tools" || key === "excludeTools";
+      sources[key] =
+        stacked && sources[key] ? `${sources[key]}, ${name}` : name;
     }
     for (const action of LISTS) {
       for (const rule of settings.permissions?.[action] ?? []) {
@@ -399,6 +421,8 @@ export function loadSettings(): Loaded {
     sources,
     rules,
     hooks,
+    toolAllows: layers.flatMap((l) => (l.tools ? [l.tools] : [])),
+    excludeTools: layers.flatMap((l) => l.excludeTools ?? []),
     // 同じ名前なら後の層が勝つ。フックと違って「増やす」ではなく「置き換える」
     mcp: [...new Map(mcp.map((m) => [m.name, m])).values()],
   };
