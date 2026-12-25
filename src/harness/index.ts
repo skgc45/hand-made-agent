@@ -13,6 +13,7 @@ import { mergePermissions, saveAllowRule } from "../settings/index.js";
 import { saveTrusted } from "../settings/trust.js";
 import { type Skill, skillHook } from "../skills/index.js";
 import { type AskFn, approvalHook } from "./approval.js";
+import { attachHook } from "./attach.js";
 import {
   onStop,
   postToolUse,
@@ -131,6 +132,14 @@ export function createHooks({
     // composeUser は compact を検出しても即座には返さず、外部フックの block は最後まで効く
     beforeUserMessage: composeUser([
       compactHook(),
+      // 展開より先に置き、本人が打った文の @path だけを添付する（コマンドやスキルの本文は見ない）
+      attachHook(
+        profile.workspace,
+        composeBefore([
+          preToolUse(hooks.PreToolUse ?? [], profile.workspace),
+          approvalHook(permissions),
+        ]) as BeforeToolCall,
+      ),
       commandHook(commands),
       skillHook(skills),
       userPromptSubmit(hooks.UserPromptSubmit ?? []),

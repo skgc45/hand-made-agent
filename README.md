@@ -87,12 +87,24 @@ CLI のオプション（`hma serve` は argv を読まない。環境変数か�
 | `--new` | 新しいスレッドを立てる（`--thread` より優先） |
 | `-c`, `--continue` | このディレクトリで最後に更新したスレッドを開く（対話でも `-p` でも。`--thread` / `--new` とは併用できない。無ければ新しく始める） |
 | `-p <prompt>` | 非対話。1回だけ答えて終わる（`-p -` で stdin から読む） |
+| `--mode <text\|json>` | `-p` の出力形式（既定 `text`）。`json` は AG-UI のイベントを1行1 JSON で stdout に出す |
 | `--profile <name>` | `sandbox` / `coding` |
 | `--workspace <path>` | 触ってよいディレクトリ |
 
 **`-p` は入力を待てない。** 承認が要るツールに当たるとその場で止まるので、`APPROVAL=auto` か
 allow ルールと併せて使う。答えは stdout、進捗と警告は stderr に出る。
 終了コードは `0` 完走 / `1` エラー / `2` 承認が要って止まった。
+`--mode json` でも終了コードは同じで、起動時の表示と警告は stderr に出る。
+
+```bash
+hma -p "テストを確認して" --mode json 2>/dev/null | jq -r 'select(.type == "TEXT_MESSAGE_CONTENT").delta'
+```
+
+**`@path` でファイルを添付できる**（対話・`-p`・Web のどれでも）。`@src/cli.ts を要約して` のように書くと、中身が入力と一緒に渡る。
+空白を含むパスは `@"my notes.md"`。パスは workspace から解決し、無いファイルを指す `@...` はただの文章として扱う。
+`read_file` の権限ルールと `PreToolUse` フックが効き、deny や ask に当たるファイルと workspace の外は添付しない
+（`PostToolUse` フックは通らない）。添付は合計 80,000 文字まで。添付しただけでは「読んだ」扱いにならず、書き換える前には `read_file` が要る。
+`-p -` で流し込んだ文の中の `@path` も添付される。スラッシュコマンドの本文と、実行中の割り込みの `@path` は添付しない。
 
 **`hma` はどのディレクトリからでも動く。** 実行ファイルと `.env` はインストール元から、
 作業対象・`.hma/`・`.threads/` は**実行したディレクトリ**から解決する。

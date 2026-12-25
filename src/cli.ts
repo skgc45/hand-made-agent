@@ -46,6 +46,7 @@ const { values: opts } = parseArgs({
     config: { type: "boolean" },
     trust: { type: "boolean" },
     print: { type: "string", short: "p" },
+    mode: { type: "string" },
   },
 });
 
@@ -261,6 +262,16 @@ if (conflict) {
   process.exit(2);
 }
 
+const mode = opts.mode ?? "text";
+if (mode !== "text" && mode !== "json") {
+  console.error(`--mode に不明な値: ${mode}（text / json）`);
+  process.exit(2);
+}
+if (mode === "json" && opts.print === undefined) {
+  console.error("--mode json は -p と一緒に使います");
+  process.exit(2);
+}
+
 const store = createStore(STORE, STORE_PATH);
 
 if (opts.list) {
@@ -314,7 +325,7 @@ if (printing && NEEDS_TRUST) {
 
 const assets = await loadAssets(trusted);
 const transport: Transport = printing
-  ? new PrintTransport(threadId, prompt)
+  ? new PrintTransport(threadId, prompt, mode)
   : new StdioTransport(threadId);
 const { sessions, profile } = await buildSessions(assets, {
   profile: opts.profile ?? PROFILE,
