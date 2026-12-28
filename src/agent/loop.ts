@@ -87,8 +87,7 @@ export type ToolResultContext = ToolCallContext & {
 
 /** 省略したフィールドは元の値を保つ。deep merge はしない（pi と同じ） */
 export type AfterToolCallResult =
-  | { content?: string; terminate?: boolean }
-  | undefined;
+  { content?: string; terminate?: boolean } | undefined;
 
 export type AfterToolCall = (
   context: ToolResultContext,

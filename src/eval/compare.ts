@@ -39,11 +39,7 @@ export type SplitScore = {
 export type Change = "良くなった" | "悪くなった" | "揺れの範囲内";
 
 export type Verdict =
-  | "採用"
-  | "過学習の疑い"
-  | "揺れの範囲内"
-  | "戻す"
-  | "比べられない";
+  "採用" | "過学習の疑い" | "揺れの範囲内" | "戻す" | "比べられない";
 
 export function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);

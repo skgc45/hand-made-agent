@@ -19,15 +19,16 @@
     "lint:fix": "biome check --write ."
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.13",
-    "@types/node": "^26.5.0",
-    "tsx": "^4.23.13",
-    "typescript": "^7.0.2"
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
-    "@ag-ui/core": "^1.0.1",
-    "@ag-ui/encoder": "^1.0.1",
-    "openai": "^7.10.0"
+    "@ag-ui/core": "^1.0.6",
+    "@ag-ui/encoder": "^1.0.6",
+    "openai": "^7.80.0",
+    "zod": "^4.6.7"
   },
   "bin": {
     "hma": "./bin/hma.js"
