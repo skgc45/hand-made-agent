@@ -6,8 +6,8 @@
     "dev": "vite"
   },
   "dependencies": {
-    "@copilotkit/react-core": "^1.93.1",
-    "@copilotkit/react-ui": "^1.93.1",
+    "@copilotkit/react-core": "^1.70.1",
+    "@copilotkit/react-ui": "^1.70.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
